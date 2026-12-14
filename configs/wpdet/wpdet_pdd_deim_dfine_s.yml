@@ -1,0 +1,31 @@
+# pdd comparison #2: DEIM-D-FINE-S (HGNetv2-B0 + HybridEncoder + 3-layer D-FINE decoder), trained with DEIM.
+# Recipe and data / budget IDENTICAL to the pdd WPFormer-Det models (wpdet_pdd.yml): pdd train / val / test, 6 classes,
+# 640 input, 20 epochs, batch 4, Mosaic / MixUp schedule, multi-scale off. Architecture = wpdet_dspcbsd_deim_dfine_s.yml.
+__include__: ['./wpdet_pdd.yml']
+
+output_dir: outputs/pdd_deim_dfine_s
+
+DEIM:
+  backbone: HGNetv2
+  encoder: HybridEncoder
+  decoder: DFINETransformer
+
+HGNetv2:
+  name: 'B0'
+  return_idx: [1, 2, 3]
+  freeze_at: -1
+  freeze_norm: False
+  use_lab: True
+  pretrained: True
+  local_model_dir: weights/      # PPHGNetV2_B0_stage1.pth (ImageNet)
+
+HybridEncoder:
+  in_channels: [256, 512, 1024]
+  hidden_dim: 256
+  depth_mult: 0.34
+  expansion: 0.5
+
+DFINETransformer:
+  feat_channels: [256, 256, 256]
+  num_layers: 3
+  eval_idx: -1

@@ -1,0 +1,10 @@
+# Ablation: baseline + Module 2 with the local window = reference box x 1.0 (instead of x 2.0).
+# Tests whether seeing beyond the candidate box (both ends of a gap) matters. Everything else = wpdet_dspcbsd_m2only.yml.
+# Note: local_min_cells (8 cells = 32 input px) is kept, so boxes smaller than 16 px get the same window in both settings
+# (DsPCBSD+ test medians: OP 51 px, MB 30 px).
+__include__: ['./wpdet_dspcbsd_m2only.yml']
+
+output_dir: outputs/dspcbsd_m2only_e1
+
+WPFormerDFINETransformerM2:
+  local_expand: 1.0

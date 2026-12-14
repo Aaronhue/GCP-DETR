@@ -1,0 +1,41 @@
+# pdd comparison #3: D-FINE-S with its OWN recipe: method, criterion, optimizer (base lr 1e-4) and pretrained backbone are
+# inherited unchanged from wpdet_dspcbsd_dfine_s.yml; only data / budget are replaced by the pdd setting of wpdet_pdd.yml:
+# pdd train / val / test, 6 classes, 640 input, 20 epochs (augmentation stops at epoch 16, as in the pdd baseline),
+# batch 4, multi-scale off. Checkpoint selection on pdd val.
+__include__: ['./wpdet_dspcbsd_dfine_s.yml']
+
+output_dir: outputs/pdd_dfine_s
+
+num_classes: 6
+eval_spatial_size: [640, 640]
+epoches: 20
+
+train_dataloader:
+  dataset:
+    img_folder: datasets/pcb-defect-dataset_clean_splitA/images/train
+    ann_file: data/pdd/train.json
+    transforms:
+      ops:
+        - {type: RandomPhotometricDistort, p: 0.5}
+        - {type: RandomZoomOut, fill: 0}
+        - {type: RandomIoUCrop, p: 0.8}
+        - {type: SanitizeBoundingBoxes, min_size: 1}
+        - {type: RandomHorizontalFlip}
+        - {type: Resize, size: [640, 640], }
+        - {type: SanitizeBoundingBoxes, min_size: 1}
+        - {type: ConvertPILImage, dtype: 'float32', scale: True}
+        - {type: ConvertBoxes, fmt: 'cxcywh', normalize: True}
+      policy:
+        epoch: 16
+  collate_fn:
+    base_size: 640
+    stop_epoch: 16
+
+val_dataloader:
+  dataset:
+    img_folder: datasets/pcb-defect-dataset_clean_splitA/images/val
+    ann_file: data/pdd/val.json
+    transforms:
+      ops:
+        - {type: Resize, size: [640, 640], }
+        - {type: ConvertPILImage, dtype: 'float32', scale: True}

@@ -1,0 +1,73 @@
+# WPFormer-Det baseline on DsPCBSD+ (9 classes, 226x226 AOI crops -> 512 input).
+# Splits: train = 90% of official train, minival = held-out 10% (used by DEIM for checkpoint selection),
+# test = official val (only used for the final report, never for selection).
+__include__: ['./wpdet_base.yml']
+
+output_dir: outputs/dspcbsd_baseline
+
+task: detection
+num_classes: 9
+remap_mscoco_category: False
+eval_spatial_size: [512, 512]
+
+evaluator:
+  type: CocoEvaluator
+  iou_types: ['bbox', ]
+
+epoches: 36
+flat_epoch: 20
+no_aug_epoch: 4
+
+train_dataloader:
+  type: DataLoader
+  dataset:
+    type: CocoDetection
+    img_folder: datasets/DsPCBSD+/Data_YOLO/images/train
+    ann_file: data/dspcbsd/train.json
+    return_masks: False
+    transforms:
+      type: Compose
+      ops:
+        - {type: Mosaic, output_size: 256, rotation_range: 10, translation_range: [0.1, 0.1], scaling_range: [0.5, 1.5],
+           probability: 1.0, fill_value: 0, use_cache: False, max_cached_images: 50, random_pop: True}
+        - {type: RandomPhotometricDistort, p: 0.5}
+        - {type: RandomZoomOut, fill: 0}
+        - {type: RandomIoUCrop, p: 0.8}
+        - {type: SanitizeBoundingBoxes, min_size: 1}
+        - {type: RandomHorizontalFlip}
+        - {type: Resize, size: [512, 512], }
+        - {type: SanitizeBoundingBoxes, min_size: 1}
+        - {type: ConvertPILImage, dtype: 'float32', scale: True}
+        - {type: ConvertBoxes, fmt: 'cxcywh', normalize: True}
+      policy:
+        name: stop_epoch
+        epoch: [4, 20, 32]
+        ops: ['Mosaic', 'RandomPhotometricDistort', 'RandomZoomOut', 'RandomIoUCrop']
+      mosaic_prob: 0.5
+  shuffle: True
+  drop_last: True
+  collate_fn:
+    type: BatchImageCollateFunction
+    base_size: 512
+    base_size_repeat: ~      # multi-scale off: larger scales do not fit 12 GB at batch 4
+    mixup_prob: 0.5
+    mixup_epochs: [4, 20]
+    stop_epoch: 32
+    ema_restart_decay: 0.9999
+
+val_dataloader:
+  type: DataLoader
+  dataset:
+    type: CocoDetection
+    img_folder: datasets/DsPCBSD+/Data_YOLO/images/train
+    ann_file: data/dspcbsd/minival.json
+    return_masks: False
+    transforms:
+      type: Compose
+      ops:
+        - {type: Resize, size: [512, 512], }
+        - {type: ConvertPILImage, dtype: 'float32', scale: True}
+  shuffle: False
+  drop_last: False
+  collate_fn:
+    type: BatchImageCollateFunction

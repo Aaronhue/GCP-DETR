@@ -1,0 +1,61 @@
+# WPFormer-Det + Module 1 (orientation-aware WCA) on pcb-defect-dataset_clean_splitA. Everything else identical to wpdet_pdd.yml.
+__include__: ['./wpdet_pdd.yml']
+
+output_dir: outputs/pdd_m1
+
+DEIM:
+  backbone: PVTv2
+  encoder: WPFormerFPN
+  decoder: WPFormerDFINETransformerM1
+
+WPFormerFPN:
+  return_stride4: True     # d1 (stride 4) for the orientation head
+
+WPFormerDFINETransformerM1:
+  feat_channels: [64, 64, 64]
+  feat_strides: [8, 16, 32]
+  hidden_dim: 256
+  num_levels: 3
+  num_layers: 3
+  eval_idx: -1
+  num_queries: 300
+  num_denoising: 100
+  label_noise_ratio: 0.5
+  box_noise_scale: 1.0
+  reg_max: 32
+  reg_scale: 4
+  layer_scale: 1
+  num_points: [3, 6, 3]
+  cross_attn_method: default
+  query_select_method: default
+  activation: silu
+  mlp_act: silu
+  level_order: [2, 1, 0]
+  proto_size: 16
+  orient_in_channels: 64
+  n_orient: 19
+  direction_gating: True
+  orient_embed: True
+
+criterion: DEIMCriterionOrient
+DEIMCriterionOrient:
+  weight_dict: {loss_mal: 1, loss_bbox: 5, loss_giou: 2, loss_fgl: 0.15, loss_ddf: 1.5}
+  losses: ['mal', 'boxes', 'local']
+  alpha: 0.75
+  gamma: 1.5
+  reg_max: 32
+  matcher:
+    type: HungarianMatcher
+    weight_dict: {cost_class: 2, cost_bbox: 5, cost_giou: 2}
+    alpha: 0.25
+    gamma: 2.0
+  orient_weight: 1.0
+  orient_bg_weight: 0.2
+  n_orient: 19
+
+train_dataloader:
+  collate_fn:
+    type: OrientCollateFunction
+    open_label: 4            # open_circuit
+    binarize: otsu3          # green solder mask: everything above the darkest class
+    out_stride: 4

@@ -1,0 +1,47 @@
+# Ablation: baseline + Module 2 only (no Module 1), DsPCBSD+.
+# = wpdet_dspcbsd.yml (baseline: DEIMCriterion, baseline collate, no orientation targets)
+#   + FPN d1 (stride 4) output, used only by Module 2
+#   + Module 2 gap-context PCA (same settings as wpdet_dspcbsd_m2.yml)
+#   - Module 1: no orientation head / loss, no orientation embedding, WCA keeps the baseline summed-sub-band gate.
+__include__: ['./wpdet_dspcbsd.yml']
+
+output_dir: outputs/dspcbsd_m2only
+
+DEIM:
+  backbone: PVTv2
+  encoder: WPFormerFPN
+  decoder: WPFormerDFINETransformerM2
+
+WPFormerFPN:
+  return_stride4: True     # d1 (stride 4) for Module 2
+
+WPFormerDFINETransformerM2:
+  feat_channels: [64, 64, 64]
+  feat_strides: [8, 16, 32]
+  hidden_dim: 256
+  num_levels: 3
+  num_layers: 3
+  eval_idx: -1
+  num_queries: 300
+  num_denoising: 100
+  label_noise_ratio: 0.5
+  box_noise_scale: 1.0
+  reg_max: 32
+  reg_scale: 4
+  layer_scale: 1
+  num_points: [3, 6, 3]
+  cross_attn_method: default
+  query_select_method: default
+  activation: silu
+  mlp_act: silu
+  level_order: [2, 1, 0]
+  proto_size: 16
+  orient_in_channels: 64   # = d1 channels (input of Module 2)
+  n_orient: 19
+  direction_gating: False  # baseline WCA
+  orient_embed: False
+  orient_head: False
+  local_grid: 9
+  local_expand: 2.0
+  local_protos: 8
+  local_min_cells: 8.0

@@ -1,0 +1,8 @@
+# Module 1 v2 on pcb-defect-dataset_clean_splitA = wpdet_pdd_m1.yml + orientation target ignored inside every non-open defect box.
+__include__: ['./wpdet_pdd_m1.yml']
+
+output_dir: outputs/pdd_m1v2
+
+train_dataloader:
+  collate_fn:
+    ignore_defects: True

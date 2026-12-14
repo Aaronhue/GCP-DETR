@@ -1,0 +1,32 @@
+# Comparison #2: DEIM-D-FINE-S = HGNetv2-B0 + HybridEncoder + 3-layer D-FINE decoder, trained with DEIM.
+# Recipe IDENTICAL to the WPFormer-Det baseline (wpdet_dspcbsd.yml): same split, 512 input, 36 epochs, batch 4,
+# Mosaic / MixUp schedule, DEIMCriterion (MAL + Dense O2O), optimizer (lr 1e-4, backbone 5e-5: the official 1:2 ratio).
+# Only the architecture comes from configs/deim_dfine/deim_hgnetv2_s_coco.yml.
+__include__: ['./wpdet_dspcbsd.yml']
+
+output_dir: outputs/dspcbsd_deim_dfine_s
+
+DEIM:
+  backbone: HGNetv2
+  encoder: HybridEncoder
+  decoder: DFINETransformer
+
+HGNetv2:
+  name: 'B0'
+  return_idx: [1, 2, 3]
+  freeze_at: -1
+  freeze_norm: False
+  use_lab: True
+  pretrained: True
+  local_model_dir: weights/      # PPHGNetV2_B0_stage1.pth (ImageNet)
+
+HybridEncoder:
+  in_channels: [256, 512, 1024]
+  hidden_dim: 256
+  depth_mult: 0.34
+  expansion: 0.5
+
+DFINETransformer:
+  feat_channels: [256, 256, 256]
+  num_layers: 3
+  eval_idx: -1

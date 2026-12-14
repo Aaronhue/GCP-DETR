@@ -1,0 +1,103 @@
+# Comparison #4: RT-DETRv2-R18 with its OWN recipe (no Mosaic / MixUp / Dense O2O; VFL criterion; native optimizer, lr 1e-4),
+# but the SAME data / budget as the WPFormer-Det baseline: DsPCBSD+ split (train / minival / test), 512 input,
+# 36 epochs (augmentation stops at epoch 32, as in the baseline), batch 4, multi-scale training off.
+# The upstream ../deim_rtdetrv2/rtdetrv2_r18vd_120e_coco.yml is NOT included: it adds `collate_fn: {scales: ~}`, a key
+# DEIM's BatchImageCollateFunction does not accept (TypeError at dataloader build, 12/14 02:25). Its includes and its
+# R18-specific settings are copied here instead, without that key.
+__include__: [
+  '../dataset/coco_detection.yml',
+  '../runtime.yml',
+  '../base/dataloader.yml',
+  '../base/rt_optimizer.yml',
+  '../base/rtdetrv2_r50vd.yml',
+]
+
+HybridEncoder:
+  in_channels: [128, 256, 512]
+  hidden_dim: 256
+  expansion: 0.5
+
+RTDETRTransformerv2:
+  num_layers: 3
+
+optimizer:
+  type: AdamW
+  params:
+    -
+      params: '^(?=.*(?:norm|bn)).*$'
+      weight_decay: 0.
+
+output_dir: outputs/dspcbsd_rtdetrv2_r18
+
+task: detection
+num_classes: 9
+remap_mscoco_category: False
+eval_spatial_size: [512, 512]
+evaluator:
+  type: CocoEvaluator
+  iou_types: ['bbox', ]
+
+epoches: 36
+print_freq: 200
+checkpoint_freq: 100
+
+train_dataloader:
+  type: DataLoader
+  dataset:
+    type: CocoDetection
+    img_folder: datasets/DsPCBSD+/Data_YOLO/images/train
+    ann_file: data/dspcbsd/train.json
+    return_masks: False
+    transforms:
+      type: Compose
+      ops:
+        - {type: RandomPhotometricDistort, p: 0.5}
+        - {type: RandomZoomOut, fill: 0}
+        - {type: RandomIoUCrop, p: 0.8}
+        - {type: SanitizeBoundingBoxes, min_size: 1}
+        - {type: RandomHorizontalFlip}
+        - {type: Resize, size: [512, 512], }
+        - {type: SanitizeBoundingBoxes, min_size: 1}
+        - {type: ConvertPILImage, dtype: 'float32', scale: True}
+        - {type: ConvertBoxes, fmt: 'cxcywh', normalize: True}
+      policy:
+        name: stop_epoch
+        epoch: 32
+        ops: ['RandomPhotometricDistort', 'RandomZoomOut', 'RandomIoUCrop']
+  shuffle: True
+  drop_last: True
+  total_batch_size: 4
+  num_workers: 4
+  collate_fn:
+    type: BatchImageCollateFunction
+    base_size: 512
+    base_size_repeat: ~
+    stop_epoch: 32
+    ema_restart_decay: 0.9999
+
+val_dataloader:
+  type: DataLoader
+  dataset:
+    type: CocoDetection
+    img_folder: datasets/DsPCBSD+/Data_YOLO/images/train
+    ann_file: data/dspcbsd/minival.json
+    return_masks: False
+    transforms:
+      type: Compose
+      ops:
+        - {type: Resize, size: [512, 512], }
+        - {type: ConvertPILImage, dtype: 'float32', scale: True}
+  shuffle: False
+  drop_last: False
+  total_batch_size: 8
+  num_workers: 4
+  collate_fn:
+    type: BatchImageCollateFunction
+
+PResNet:
+  depth: 18
+  freeze_at: -1
+  freeze_norm: False
+  pretrained: True
+  local_model_dir: weights/      # ResNet18_vd_pretrained_from_paddle.pth (ImageNet)
+# optimizer: native RT-DETRv2-R18 setting (lr 1e-4 for all parameters, no weight decay on norms) = same base lr as all runs

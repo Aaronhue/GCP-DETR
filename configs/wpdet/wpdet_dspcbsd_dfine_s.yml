@@ -1,0 +1,93 @@
+# Comparison #3: D-FINE-S with its OWN recipe (no Mosaic / MixUp / Dense O2O; VFL criterion; constant LR after warm-up),
+# but the SAME data / budget as the WPFormer-Det baseline: DsPCBSD+ split (train / minival / test), 512 input,
+# 36 epochs (augmentation stops at epoch 32, as in the baseline), batch 4, multi-scale training off.
+__include__: ['../deim_dfine/dfine_hgnetv2_s_coco.yml']
+
+output_dir: outputs/dspcbsd_dfine_s
+
+task: detection
+num_classes: 9
+remap_mscoco_category: False
+eval_spatial_size: [512, 512]
+evaluator:
+  type: CocoEvaluator
+  iou_types: ['bbox', ]
+
+epoches: 36
+print_freq: 200
+checkpoint_freq: 100
+
+train_dataloader:
+  type: DataLoader
+  dataset:
+    type: CocoDetection
+    img_folder: datasets/DsPCBSD+/Data_YOLO/images/train
+    ann_file: data/dspcbsd/train.json
+    return_masks: False
+    transforms:
+      type: Compose
+      ops:
+        - {type: RandomPhotometricDistort, p: 0.5}
+        - {type: RandomZoomOut, fill: 0}
+        - {type: RandomIoUCrop, p: 0.8}
+        - {type: SanitizeBoundingBoxes, min_size: 1}
+        - {type: RandomHorizontalFlip}
+        - {type: Resize, size: [512, 512], }
+        - {type: SanitizeBoundingBoxes, min_size: 1}
+        - {type: ConvertPILImage, dtype: 'float32', scale: True}
+        - {type: ConvertBoxes, fmt: 'cxcywh', normalize: True}
+      policy:
+        name: stop_epoch
+        epoch: 32
+        ops: ['RandomPhotometricDistort', 'RandomZoomOut', 'RandomIoUCrop']
+  shuffle: True
+  drop_last: True
+  total_batch_size: 4
+  num_workers: 4
+  collate_fn:
+    type: BatchImageCollateFunction
+    base_size: 512
+    base_size_repeat: ~
+    stop_epoch: 32
+    ema_restart_decay: 0.9999
+
+val_dataloader:
+  type: DataLoader
+  dataset:
+    type: CocoDetection
+    img_folder: datasets/DsPCBSD+/Data_YOLO/images/train
+    ann_file: data/dspcbsd/minival.json
+    return_masks: False
+    transforms:
+      type: Compose
+      ops:
+        - {type: Resize, size: [512, 512], }
+        - {type: ConvertPILImage, dtype: 'float32', scale: True}
+  shuffle: False
+  drop_last: False
+  total_batch_size: 8
+  num_workers: 4
+  collate_fn:
+    type: BatchImageCollateFunction
+
+HGNetv2:
+  pretrained: True
+  local_model_dir: weights/      # PPHGNetV2_B0_stage1.pth (ImageNet)
+
+# same base lr as every other run (1e-4 at batch 4); backbone at the official D-FINE-S 1:2 ratio
+optimizer:
+  type: AdamW
+  params:
+    -
+      params: '^(?=.*backbone)(?!.*(?:norm|bn)).*$'
+      lr: 0.00005
+    -
+      params: '^(?=.*backbone)(?=.*(?:norm|bn)).*$'
+      lr: 0.00005
+      weight_decay: 0.
+    -
+      params: '^(?=.*(?:encoder|decoder))(?=.*(?:norm|bn|bias)).*$'
+      weight_decay: 0.
+  lr: 0.0001
+  betas: [0.9, 0.999]
+  weight_decay: 0.0001

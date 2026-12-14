@@ -1,0 +1,37 @@
+# Module 2 (gap-context PCA) on top of Module 1 v2, DsPCBSD+. Everything else identical to wpdet_dspcbsd_m1v2.yml.
+__include__: ['./wpdet_dspcbsd_m1v2.yml']
+
+output_dir: outputs/dspcbsd_m2
+
+DEIM:
+  decoder: WPFormerDFINETransformerM2
+
+WPFormerDFINETransformerM2:
+  feat_channels: [64, 64, 64]
+  feat_strides: [8, 16, 32]
+  hidden_dim: 256
+  num_levels: 3
+  num_layers: 3
+  eval_idx: -1
+  num_queries: 300
+  num_denoising: 100
+  label_noise_ratio: 0.5
+  box_noise_scale: 1.0
+  reg_max: 32
+  reg_scale: 4
+  layer_scale: 1
+  num_points: [3, 6, 3]
+  cross_attn_method: default
+  query_select_method: default
+  activation: silu
+  mlp_act: silu
+  level_order: [2, 1, 0]
+  proto_size: 16
+  orient_in_channels: 64
+  n_orient: 19
+  direction_gating: True
+  orient_embed: True
+  local_grid: 9            # 9 x 9 samples of d1 (stride 4)
+  local_expand: 2.0        # window = reference box x 2 (both ends of a gap)
+  local_protos: 8          # local prototypes, competing with the 16 global ones
+  local_min_cells: 8.0     # minimum window, in stride-4 cells (32 input px)

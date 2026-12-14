@@ -1,0 +1,72 @@
+# WPFormer-Det baseline on pcb-defect-dataset_clean_splitA (PKU boards cut into 600x600 crops, 6 classes, 640 input).
+# Splits: train / val (checkpoint selection) / test (final report only), all from different PKU source images.
+__include__: ['./wpdet_base.yml']
+
+output_dir: outputs/pdd_baseline
+
+task: detection
+num_classes: 6
+remap_mscoco_category: False
+eval_spatial_size: [640, 640]
+
+evaluator:
+  type: CocoEvaluator
+  iou_types: ['bbox', ]
+
+epoches: 20
+flat_epoch: 10
+no_aug_epoch: 4
+
+train_dataloader:
+  type: DataLoader
+  dataset:
+    type: CocoDetection
+    img_folder: datasets/pcb-defect-dataset_clean_splitA/images/train
+    ann_file: data/pdd/train.json
+    return_masks: False
+    transforms:
+      type: Compose
+      ops:
+        - {type: Mosaic, output_size: 320, rotation_range: 10, translation_range: [0.1, 0.1], scaling_range: [0.5, 1.5],
+           probability: 1.0, fill_value: 0, use_cache: False, max_cached_images: 50, random_pop: True}
+        - {type: RandomPhotometricDistort, p: 0.5}
+        - {type: RandomZoomOut, fill: 0}
+        - {type: RandomIoUCrop, p: 0.8}
+        - {type: SanitizeBoundingBoxes, min_size: 1}
+        - {type: RandomHorizontalFlip}
+        - {type: Resize, size: [640, 640], }
+        - {type: SanitizeBoundingBoxes, min_size: 1}
+        - {type: ConvertPILImage, dtype: 'float32', scale: True}
+        - {type: ConvertBoxes, fmt: 'cxcywh', normalize: True}
+      policy:
+        name: stop_epoch
+        epoch: [2, 10, 16]
+        ops: ['Mosaic', 'RandomPhotometricDistort', 'RandomZoomOut', 'RandomIoUCrop']
+      mosaic_prob: 0.5
+  shuffle: True
+  drop_last: True
+  collate_fn:
+    type: BatchImageCollateFunction
+    base_size: 640
+    base_size_repeat: ~      # multi-scale off: larger scales do not fit 12 GB at batch 4
+    mixup_prob: 0.5
+    mixup_epochs: [2, 10]
+    stop_epoch: 16
+    ema_restart_decay: 0.9999
+
+val_dataloader:
+  type: DataLoader
+  dataset:
+    type: CocoDetection
+    img_folder: datasets/pcb-defect-dataset_clean_splitA/images/val
+    ann_file: data/pdd/val.json
+    return_masks: False
+    transforms:
+      type: Compose
+      ops:
+        - {type: Resize, size: [640, 640], }
+        - {type: ConvertPILImage, dtype: 'float32', scale: True}
+  shuffle: False
+  drop_last: False
+  collate_fn:
+    type: BatchImageCollateFunction
